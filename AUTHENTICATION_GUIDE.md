@@ -1,246 +1,107 @@
-> **Mise à jour : l'authentification se fait désormais par email + mot de passe** (et non plus par numéro de téléphone).
-> Champs d'inscription : nom, prénom, email, mot de passe. Connexion : email + mot de passe.
-> Les endpoints `/auth/register` et `/auth/login` utilisent `email` à la place de `numero`.
-> Si vous aviez une ancienne base `contacts.db`, supprimez-la : le schéma de la table `users` a changé.
+# Guide d’installation et d’utilisation
 
-# Authentication System - Setup and Usage Guide
+Cette application de gestion de contacts comprend une API FastAPI dans `backend/` et une application Flutter dans `frontend/`.
 
-## Overview
-Your Flutter application now has a complete multi-user authentication system with:
-- User registration with validation
-- Secure login with password hashing
-- Session management using SharedPreferences
-- Automatic route protection
-- Beautiful, modern UI with Material Design 3
+## Fonctionnalités actuelles
 
-## Changes Made
+- Création de compte et connexion par adresse email et mot de passe.
+- Mots de passe hachés avec `bcrypt` avant leur enregistrement.
+- Session conservée localement avec `shared_preferences`.
+- Ajout, consultation, recherche, modification et suppression des contacts.
+- Contacts associés à un `user_id`.
+- Base SQLite située dans `backend/contacts.db` lorsque le serveur est lancé depuis le dossier `backend`.
 
-### Backend (Python/FastAPI)
-1. **main.py** - Added password hashing using bcrypt
-   - `hash_password()` - Hashes passwords before storing
-   - `verify_password()` - Verifies passwords during login
-   - Updated `/auth/register` endpoint to hash passwords
-   - Updated `/auth/login` endpoint to verify hashed passwords
+La session Flutter est locale : l’API ne délivre pas de jeton et les routes de gestion des contacts ne vérifient pas l’authentification. Le `user_id` est transmis par l’application dans les requêtes. La protection d’accès côté serveur n’est donc pas implémentée.
 
-2. **requirements.txt** - Added `passlib[bcrypt]==1.7.4` for password hashing
+## Démarrer le backend
 
-### Frontend (Flutter)
-1. **lib/models/user.dart** - Updated User model
-   - Removed unnecessary `userID` field
-   - Made `motDePasse` optional (for security in responses)
-   - Added `toJsonWithId()` method for session storage
+Depuis un terminal, placez-vous dans `backend/`, créez et activez un environnement virtuel, puis installez les dépendances :
 
-2. **lib/services/api_service.dart** - Added authentication methods
-   - `register()` - Register new users
-   - `login()` - Authenticate users
-   - Proper error handling
-
-3. **lib/services/auth_service.dart** - New file for session management
-   - `saveUser()` - Save user session
-   - `getCurrentUser()` - Get logged-in user
-   - `isLoggedIn()` - Check authentication status
-   - `logout()` - Clear user session
-
-4. **lib/screens/login.dart** - Complete login screen
-   - Form validation
-   - Password visibility toggle
-   - Loading states
-   - Navigation to register screen
-
-5. **lib/screens/register.dart** - Complete registration screen
-   - Form validation (name, phone, password)
-   - Password confirmation
-   - Password strength validation (min 6 characters)
-   - Navigation to login screen
-
-6. **lib/main.dart** - Updated app routing
-   - Added SplashScreen to check authentication status
-   - Routes users to login or home based on session
-   - Proper route definitions
-
-7. **lib/screens/home.dart** - Updated logout functionality
-   - Uses AuthService for proper logout
-   - Confirmation dialog before logout
-
-## Setup Instructions
-
-### 1. Install Backend Dependencies
-```bash
+```powershell
 cd backend
+python -m venv venv
+.\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-```
-
-### 2. Reset Database (Optional - if you have existing users with plain text passwords)
-```bash
-# Delete the old database to start fresh with hashed passwords
-rm contacts.db
-```
-
-### 3. Start Backend Server
-```bash
-cd backend
 python main.py
 ```
-The server will run on http://localhost:8000
 
-### 4. Install Flutter Dependencies
-```bash
+Le serveur écoute sur `http://localhost:8000`. La documentation interactive de l’API est disponible à `http://localhost:8000/docs`.
+
+Une autre option est `python start_server.py`, qui lance Uvicorn avec le rechargement automatique.
+
+## Démarrer l’application Flutter
+
+Dans un autre terminal :
+
+```powershell
 cd frontend
 flutter pub get
-```
-
-### 5. Run Flutter App
-```bash
 flutter run
 ```
 
-## Usage
+Dans `frontend/lib/services/api_service.dart`, l’adresse de l’API est actuellement configurée ainsi :
 
-### First Time Users
-1. App opens to the login screen
-2. Click "S'inscrire" to create an account
-3. Fill in:
-   - Nom (First name)
-   - Prénom (Last name)
-   - Numéro de téléphone (Phone number - min 8 digits)
-   - Mot de passe (Password - min 6 characters)
-   - Confirm password
-4. Click "S'inscrire" to register
-5. You'll be automatically logged in and redirected to the home screen
+- Flutter Web : `http://localhost:8000`
+- Autres plateformes : le code utilise `http://10.0.2.2:8000`, une adresse adaptée à l’émulateur Android. Pour iOS, Windows ou un appareil physique, adaptez `baseUrl` à l’adresse joignable du serveur.
 
-### Returning Users
-1. Enter your phone number
-2. Enter your password
-3. Click "Se connecter"
-4. Access the contacts management features
+Au démarrage, l’application consulte la session locale et ouvre l’accueil ou l’écran de connexion. Après inscription ou connexion, les données de l’utilisateur sont enregistrées dans `shared_preferences`. La déconnexion efface ces données locales.
 
-### Logout
-1. Click the logout icon in the app bar
-2. Confirm logout in the dialog
-3. You'll be redirected to the login screen
+## Authentification
 
-## Features
+### Inscription
 
-### Security Features
-- ✅ Passwords are hashed using bcrypt before storage
-- ✅ Passwords are never returned in API responses
-- ✅ Session management using SharedPreferences
-- ✅ Automatic authentication check on app start
-- ✅ Protected routes (home screen requires login)
+`POST /auth/register`
 
-### UI/UX Features
-- ✅ Modern gradient design
-- ✅ Form validation with helpful error messages
-- ✅ Password visibility toggle
-- ✅ Loading indicators during API calls
-- ✅ Success/error notifications
-- ✅ Smooth navigation between screens
-- ✅ Logout confirmation dialog
-
-## API Endpoints
-
-### Authentication
-- `POST /auth/register` - Register new user
-  ```json
-  {
-    "nom": "Doe",
-    "prenom": "John",
-    "numero": "12345678",
-    "mot_de_passe": "securepass123"
-  }
-  ```
-
-- `POST /auth/login` - Login user
-  ```json
-  {
-    "numero": "12345678",
-    "mot_de_passe": "securepass123"
-  }
-  ```
-
-### Person Management (requires login)
-- `GET /personnes` - Get all contacts
-- `POST /personnes` - Add new contact
-- `GET /personnes/{id}` - Get contact by ID
-- `PUT /personnes/{id}` - Update contact
-- `DELETE /personnes/{id}` - Delete contact
-- `GET /personnes/search/{query}` - Search contacts
-
-## Testing
-
-### Test User Registration
-1. Open the app
-2. Click "S'inscrire"
-3. Fill the form with test data
-4. Verify successful registration and automatic login
-
-### Test User Login
-1. Logout if logged in
-2. Enter registered credentials
-3. Verify successful login and redirect to home
-
-### Test Session Persistence
-1. Login to the app
-2. Close and reopen the app
-3. Verify you're still logged in (no login screen shown)
-
-### Test Logout
-1. Click logout icon
-2. Confirm logout
-3. Verify redirect to login screen
-4. Try to access home (should redirect to login)
-
-## Troubleshooting
-
-### Can't login with existing users
-- The database contains plain text passwords but the code now expects hashed passwords
-- Solution: Delete `contacts.db` and restart the backend to create a fresh database
-
-### Backend not accessible from emulator
-- Make sure backend is running on `0.0.0.0:8000`
-- Android emulator uses `10.0.2.2` to access host machine
-- iOS simulator uses `localhost` or your machine's IP
-
-### Session not persisting
-- Check that `shared_preferences` package is installed
-- Run `flutter pub get` if needed
-
-## Next Steps (Optional Enhancements)
-
-1. **Email verification** - Send verification emails on registration
-2. **Password reset** - Allow users to reset forgotten passwords
-3. **JWT tokens** - Use JWT for more secure authentication
-4. **Refresh tokens** - Implement token refresh mechanism
-5. **Profile management** - Allow users to update their profile
-6. **Remember me** - Add option to stay logged in
-7. **Biometric auth** - Add fingerprint/face ID login
-8. **OAuth** - Add Google/Facebook login
-
-## File Structure
-```
-backend/
-├── main.py (✓ Updated with password hashing)
-├── models.py
-├── database.py
-└── requirements.txt (✓ Updated with passlib)
-
-frontend/
-├── lib/
-│   ├── main.dart (✓ Updated with auth flow)
-│   ├── models/
-│   │   ├── user.dart (✓ Updated)
-│   │   └── person.dart
-│   ├── services/
-│   │   ├── api_service.dart (✓ Updated with auth methods)
-│   │   └── auth_service.dart (✓ New file)
-│   └── screens/
-│       ├── login.dart (✓ Complete implementation)
-│       ├── register.dart (✓ Complete implementation)
-│       ├── home.dart (✓ Updated logout)
-│       ├── add_person.dart
-│       └── update_person.dart
-└── pubspec.yaml
+```json
+{
+  "nom": "Doe",
+  "prenom": "Jean",
+  "email": "jean@example.com",
+  "mot_de_passe": "secret123"
+}
 ```
 
-## Support
-Your authentication system is now complete and ready to use! All users can register, login, and manage their sessions securely.
+L’adresse email est normalisée en minuscules et validée. Le mot de passe doit contenir au moins 6 caractères. En cas de succès, l’API renvoie l’utilisateur (`id`, `nom`, `prenom`, `email`) sans son mot de passe. L’application connecte ensuite automatiquement ce compte.
+
+### Connexion
+
+`POST /auth/login`
+
+```json
+{
+  "email": "jean@example.com",
+  "mot_de_passe": "secret123"
+}
+```
+
+Une adresse email ou un mot de passe incorrect entraîne une réponse `401`.
+
+## Routes des contacts
+
+Les contacts sont filtrés par identifiant utilisateur transmis dans l’URL ou dans le corps de la requête. Les réponses de création et de modification contiennent `id`, `nom`, `prenom`, `telephone` et `user_id`.
+
+| Méthode | Route | Action |
+| --- | --- | --- |
+| `POST` | `/personnes` | Ajouter un contact |
+| `GET` | `/personnes/{user_id}` | Lister les contacts d’un utilisateur |
+| `GET` | `/personnes/search/{user_id}/{query}` | Rechercher par nom, prénom ou téléphone |
+| `GET` | `/personnes/detail/{user_id}/{person_id}` | Consulter un contact |
+| `PUT` | `/personnes/{user_id}/{person_id}` | Modifier un contact |
+| `DELETE` | `/personnes/{user_id}/{person_id}` | Supprimer un contact |
+
+Exemple de corps pour ajouter ou modifier un contact :
+
+```json
+{
+  "nom": "Martin",
+  "prenom": "Alex",
+  "telephone": "+33123456789",
+  "user_id": 1
+}
+```
+
+Le numéro de téléphone doit être unique parmi les contacts d’un même utilisateur. Les routes de modification et de suppression renvoient `404` si le contact n’existe pas pour cet utilisateur ; un doublon de numéro renvoie `400`.
+
+## Base de données
+
+SQLAlchemy crée les tables manquantes au démarrage. Le projet ne contient pas de script de migration de schéma. Si vous utilisez une ancienne base dont la structure diffère, sauvegardez-la avant toute modification et prévoyez une migration ou une nouvelle base : supprimer `contacts.db` efface les comptes et les contacts qu’elle contient.
